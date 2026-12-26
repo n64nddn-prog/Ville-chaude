@@ -29,3 +29,20 @@ jobs:
           zip -r VilleChaude-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with: { name: VilleChaude-IPA, path: ios/VilleChaude-unsigned.ipa }
+  publier:
+    needs: [apk, ipa]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: /tmp/out, merge-multiple: true }
+      - run: |
+          git checkout --orphan builds
+          git rm -rfq .
+          cp /tmp/out/*.apk VilleChaude.apk
+          cp /tmp/out/*.ipa VilleChaude-unsigned.ipa
+          git add VilleChaude.apk VilleChaude-unsigned.ipa
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "APK et IPA compiles"
+          git push -f origin builds
