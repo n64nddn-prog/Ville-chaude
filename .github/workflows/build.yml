@@ -30,19 +30,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: VilleChaude-IPA, path: ios/VilleChaude-unsigned.ipa }
   publier:
-    needs: [apk, ipa]
+    needs: [ipa]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { path: /tmp/out, merge-multiple: true }
-      - run: |
-          git checkout --orphan builds
-          git rm -rfq .
-          cp /tmp/out/*.apk VilleChaude.apk
-          cp /tmp/out/*.ipa VilleChaude-unsigned.ipa
-          git add VilleChaude.apk VilleChaude-unsigned.ipa
-          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "APK et IPA compiles"
-          git push -f origin builds
+        with: { name: VilleChaude-IPA }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v1.0.${{ github.run_number }}" VilleChaude-unsigned.ipa --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Ville Chaude - IPA non signé" --notes "IPA non signé. Signe-le avec Sideloadly ou SideStore avant de l'installer."
