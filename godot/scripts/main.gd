@@ -325,11 +325,12 @@ func pause_menu() -> void:
 	paused = true
 	get_tree().paused = true
 	hud.editing = false
-	var items = [["RESUME", resume], ["MISSIONS", mission_menu]]
-	if mission != "": items.append(["QUIT MISSION", func(): end_mission(false); resume()])
-	items += [["MOVE MOBILE CONTROLS", edit_controls.bind(false)], ["SETTINGS", settings_menu.bind(false)],
-		["HOW TO PLAY", help_menu.bind(false)], ["MAIN MENU", main_menu]]
-	hud.open_menu("PAUSED", items)
+	var items = [["MISSIONS", mission_menu]]
+	if mission != "": items.append(["CANCEL MISSION", func(): end_mission(false); resume()])
+	items += [["SKATEBOARD", func(): resume(); toggle_board()], ["SWITCH WEAPON", func(): press("gun"); pause_menu()],
+		["MOVE BUTTONS", edit_controls.bind(false)], ["SETTINGS", settings_menu.bind(false)],
+		["HOW TO PLAY", help_menu.bind(false)], ["MAIN MENU", main_menu], ["CLOSE PHONE", resume]]
+	hud.open_menu("PHONE", items)
 
 func resume() -> void:
 	hud.close_menu(); hud.editing = false
@@ -337,10 +338,10 @@ func resume() -> void:
 
 func mission_menu() -> void:
 	var items = []
-	for m in [["heist", "The Big Score (bank)"], ["sky", "Sky Drop (airplane)"], ["gang", "Turf War"], ["stunt", "Stunt Show"]]:
-		items.append(["GO: " + m[1], func(): resume(); warp(m[0])])
+	for c in [["heist", "Vinny: The Big Score  $8000"], ["sky", "Ace: Sky Drop  $5000"], ["gang", "Rosa: Turf War  $1500"], ["stunt", "Kit: Stunt Show  $2000"]]:
+		items.append([c[1], func(): resume(); warp(c[0]); start_mission(c[0])])
 	items.append(["BACK", pause_menu])
-	hud.open_menu("MISSIONS", items)
+	hud.open_menu("PHONE - JOBS", items)
 
 func warp(id: String) -> void:
 	if mission != "": end_mission(false)
@@ -377,14 +378,31 @@ func settings_menu(from_main: bool) -> void:
 
 func help_menu(from_main: bool) -> void:
 	hud.open_menu("HOW TO PLAY", [
-		["USE: enter / leave / buy / drill", func(): pass],
-		["SKATE: get your board out", func(): pass],
+		["Tap the map to open your phone", func(): pass],
+		["3 buttons change with what you do", func(): pass],
 		["FLICK up=ollie  left/right=flips", func(): pass],
-		["FLICK down=shove-it", func(): pass],
 		["In the air: stick spins and flips", func(): pass],
-		["Plane: RUN to speed, stick up to climb", func(): pass],
+		["Tap your gun name to switch", func(): pass],
+		["Plane: GAS, then stick up to climb", func(): pass],
 		["BACK", main_menu if from_main else pause_menu],
 	], from_main)
+
+# The three context buttons: slot -> [label, action]
+func buttons() -> Dictionary:
+	if chuting or tumble > 0: return {}
+	if ride == null:
+		var second = ["JUMP", "jump"]
+		if prompt != "": second = [prompt, "use"]
+		elif hero.position.distance_to(places.park) < 24 or hero.position.distance_to(places.plaza) < 24: second = ["SKATE", "board"]
+		return {"a": ["FIRE", "fire"], "b": second, "c": ["RUN", "run"]}
+	if ride.is_board():
+		return {"a": ["FLICK", "flick"], "b": ["PUSH", "run"], "c": ["OFF", "use"]}
+	if ride.type == "plane":
+		var air: bool = not ride.is_on_floor() and ride.position.y > 12
+		return {"a": ["GAS", "run"], "b": ["BRAKE", "jump"], "c": ["BAIL OUT" if air else "EXIT", "use"]}
+	var first = ["FIRE", "fire"] if stars > 0 and ride.type != "bmx" else ["BOOST", "run"]
+	var two: bool = ride.two_wheels()
+	return {"a": first, "b": ["HOP" if two else "DRIFT", "jump"], "c": ["EXIT", "use"]}
 
 # ---------------------------------------------------------------- actions
 func press(id: String) -> void:
@@ -712,7 +730,7 @@ func heist_use() -> bool:
 	var vault = places.bank + Vector3(0, 0, -6)
 	if stage == 2 and p.distance_to(vault) < 4:
 		if progress < 0:
-			progress = 0.0; say("Drilling... tap USE if it jams")
+			progress = 0.0; say("Drilling... tap DRILL if it jams")
 		elif timer > 0:
 			timer = 0; say("Drill running again", 1.5)
 		return true
@@ -763,7 +781,7 @@ func _heist(dt: float, p: Vector3) -> void:
 				if mission == "heist" and stage == 2:
 					alarm = true; say("SILENT ALARM! Police are coming", 3); stars = maxi(stars, 2); heat = 30)
 	elif stage == 2:
-		objective = "Drill the vault at the back (USE)"
+		objective = "Drill the vault at the back"
 		if progress >= 0:
 			var near = p.distance_to(places.bank + Vector3(0, 0, -6)) < 4.5 and ride == null
 			if timer <= 0 and near:
@@ -772,7 +790,7 @@ func _heist(dt: float, p: Vector3) -> void:
 				heat = maxf(heat, 20.0 if alarm else heat)
 				for jam in [0.35, 0.7]:
 					if before < jam and progress >= jam:
-						timer = 1.0; say("DRILL JAMMED! Tap USE", 4)
+						timer = 1.0; say("DRILL JAMMED! Tap DRILL", 4)
 			if progress >= 1.0:
 				stage = 3; progress = -1; alarm = true; stars = maxi(stars, 3); heat = 30
 				say("GOT THE CASH! Escape and lose the cops", 4)
@@ -791,12 +809,12 @@ func _make_ring(pos: Vector3) -> void:
 
 func _sky_drop(dt: float, p: Vector3) -> void:
 	if stage == 0:
-		objective = "Get in the plane on the runway (USE)"
+		objective = "Get in the plane on the runway"
 		if ride != null and ride.type == "plane":
 			stage = 1
 			for q in [Vector3(30, 25, HALF + 45), Vector3(150, 45, 120), Vector3(120, 55, -80), Vector3(-90, 55, -110)]:
 				_make_ring(q)
-			say("Hold RUN, push the stick up to take off", 4)
+			say("Hold GAS, push the stick up to take off", 4)
 	elif stage == 1:
 		objective = "Fly through the rings: %d left" % rings.size()
 		if rings.size() > 0 and p.distance_to(rings[0].position) < 11:
@@ -807,11 +825,11 @@ func _sky_drop(dt: float, p: Vector3) -> void:
 			rings[i].look_at(Vector3(p.x, rings[i].position.y, p.z) + Vector3(0.01, 0, 0.01), Vector3.UP)
 			rings[i].rotate_object_local(Vector3.RIGHT, PI / 2)
 		if rings.size() == 0:
-			stage = 2; say("Fly over the skate plaza, then USE to jump!", 4)
+			stage = 2; say("Fly over the skate plaza, then BAIL OUT!", 4)
 		elif ride == null and not chuting:
 			end_mission(false)
 	elif stage == 2:
-		objective = "Jump (USE) and land on the yellow marker"
+		objective = "Bail out and land on the yellow marker"
 		if not chuting and ride == null and hero.is_on_floor():
 			if p.distance_to(places.plaza) < 16: end_mission(true, 5000)
 			else: end_mission(false)
@@ -1037,15 +1055,14 @@ func step(dt: float) -> void:
 func _prompts() -> void:
 	prompt = ""
 	if ride != null:
-		if ride.type == "plane" and ride.position.y > 12: prompt = "USE: jump with parachute"
 		return
 	var p = hero.position
-	if mission == "heist" and stage == 2 and p.distance_to(places.bank + Vector3(0, 0, -6)) < 4: prompt = "USE: drill the vault"
-	elif p.distance_to(places.guns + Vector3(0, 0, 3)) < 6: prompt = "USE: buy gear"
-	elif p.distance_to(places.diner + Vector3(0, 0, 3)) < 6: prompt = "USE: eat ($20)"
+	if mission == "heist" and stage == 2 and p.distance_to(places.bank + Vector3(0, 0, -6)) < 4: prompt = "DRILL"
+	elif p.distance_to(places.guns + Vector3(0, 0, 3)) < 6: prompt = "BUY"
+	elif p.distance_to(places.diner + Vector3(0, 0, 3)) < 6 and health < 100: prompt = "EAT $20"
 	else:
 		for r in rides:
-			if r.position.distance_to(p) < 4.5 and not r.dead: prompt = "USE: get on / get in"
+			if r.position.distance_to(p) < 4.5 and not r.dead: prompt = "GET IN" if r.type in ["sedan", "sport", "police", "plane"] else "RIDE"
 
 func camera(dt: float) -> void:
 	look_idle += dt
