@@ -38,6 +38,7 @@ var money := 0
 var owned := ["muscle", "sportbike"]
 var levels := {"moteur": 0, "pneus": 0, "nitro": 0}
 var choice := 0
+var notice := ""     # shown once on the next menu
 var preview: Node3D
 var spin := 0.0
 
@@ -180,6 +181,10 @@ func open_menu(title: String, sub: String, items: Array) -> void:
 		var l = Label.new(); l.text = line[0]
 		l.add_theme_font_size_override("font_size", line[1]); l.add_theme_color_override("font_color", line[2])
 		menu.add_child(l)
+	if notice != "":
+		var w = Label.new(); w.text = notice; notice = ""
+		w.add_theme_font_size_override("font_size", 22); w.add_theme_color_override("font_color", Color(1, 0.8, 0.2))
+		menu.add_child(w)
 	for it in items:
 		var b = Button.new(); b.text = it[0]; b.custom_minimum_size = Vector2(390, 50)
 		b.add_theme_font_size_override("font_size", 22); b.pressed.connect(it[1]); menu.add_child(b)
@@ -204,6 +209,7 @@ func main_menu() -> void:
 	else: items.append(["ACHETER  $%d" % s.price, func():
 		if money >= s.price:
 			money -= s.price; owned.append(id); save()
+		else: notice = "Pas assez d'argent : il manque $%d. Gagne des courses !" % (s.price - money); beep(120)
 		main_menu()])
 	items += [["VÉHICULE SUIVANT  >", func(): choice = (choice + 1) % GARAGE.size(); main_menu()], ["AMÉLIORATIONS", upgrades]]
 	open_menu("NUIT CHAUDE", "%s   |   $%d%s" % [s.name, money, "" if id in owned else "   (verrouillé)"], items)
@@ -216,7 +222,9 @@ func upgrades() -> void:
 		var label = "%s  niveau %d/3" % [k.to_upper(), lv] + ("" if lv >= 3 else "   $%d" % cost)
 		items.append([label, func():
 			if lv < 3 and money >= cost:
-				money -= cost; levels[k] = lv + 1; save()
+				money -= cost; levels[k] = lv + 1; save(); beep(660)
+			elif lv >= 3: notice = "Déjà au maximum"
+			else: notice = "Pas assez d'argent : il manque $%d. Gagne des courses !" % (cost - money); beep(120)
 			upgrades()])
 	items.append(["RETOUR", main_menu])
 	open_menu("GARAGE", "$%d" % money, items)
