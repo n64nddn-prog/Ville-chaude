@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm install && npm run build && cp dist/index.html ios/web/index.html
+      - run: npm install && npm run build && mkdir -p ios/web && cp dist/index.html ios/web/index.html
         working-directory: jeu3d
       - run: brew install xcodegen
       - run: |
