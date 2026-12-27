@@ -1,0 +1,41 @@
+name: Course IPA
+on:
+  push:
+    branches: [course-de-rue]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get Godot and the iOS template
+        run: |
+          U=https://github.com/godotengine/godot/releases/download/4.4.1-stable
+          curl -sSLf -o godot.zip $U/Godot_v4.4.1-stable_macos.universal.zip
+          curl -sSLf -o t.tpz $U/Godot_v4.4.1-stable_export_templates.tpz
+          unzip -q godot.zip
+          D="$HOME/Library/Application Support/Godot/export_templates/4.4.1.stable"
+          mkdir -p "$D"
+          unzip -qj t.tpz templates/ios.zip templates/version.txt -d "$D"
+      - name: Export Xcode project
+        run: |
+          G=./Godot.app/Contents/MacOS/Godot
+          $G --headless --path course --import
+          mkdir -p out
+          $G --headless --path course --export-release iOS "$PWD/out/NuitChaude.ipa"
+      - name: Build unsigned IPA
+        run: |
+          xcodebuild -project out/NuitChaude.xcodeproj -scheme NuitChaude -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          mkdir Payload
+          cp -R dd/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qry NuitChaude-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with: { name: NuitChaude-IPA, path: NuitChaude-unsigned.ipa }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "course-v1.${{ github.run_number }}" NuitChaude-unsigned.ipa --target "$GITHUB_SHA" --prerelease --title "Nuit Chaude - unsigned IPA" --notes "Unsigned IPA. Sign it with Sideloadly or SideStore before installing."
