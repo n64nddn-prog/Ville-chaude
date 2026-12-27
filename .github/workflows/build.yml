@@ -1,7 +1,7 @@
 name: Compiler APK et IPA
 on:
   push:
-    branches-ignore: [ville-chaude-3d]
+    branches-ignore: [ville-chaude-3d, ville-chaude-godot]
   workflow_dispatch:
 jobs:
   apk:
