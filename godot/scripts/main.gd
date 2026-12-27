@@ -312,6 +312,7 @@ func main_menu() -> void:
 	hud.editing = false
 	hud.open_menu("VILLE CHAUDE", [
 		["PLAY", start_intro],
+		["SAVES", saves_menu.bind(true)],
 		["MOVE MOBILE CONTROLS", edit_controls.bind(true)],
 		["SETTINGS", settings_menu.bind(true)],
 		["HOW TO PLAY", help_menu.bind(true)],
@@ -327,7 +328,7 @@ func pause_menu() -> void:
 	hud.editing = false
 	var items = [["MISSIONS", mission_menu]]
 	if mission != "": items.append(["CANCEL MISSION", func(): end_mission(false); resume()])
-	items += [["SKATEBOARD", func(): resume(); toggle_board()], ["SWITCH WEAPON", func(): press("gun"); pause_menu()],
+	items += [["SAVES", saves_menu.bind(false)], ["SKATEBOARD", func(): resume(); toggle_board()], ["SWITCH WEAPON", func(): press("gun"); pause_menu()],
 		["MOVE BUTTONS", edit_controls.bind(false)], ["SETTINGS", settings_menu.bind(false)],
 		["HOW TO PLAY", help_menu.bind(false)], ["MAIN MENU", main_menu], ["CLOSE PHONE", resume]]
 	hud.open_menu("PHONE", items)
@@ -403,6 +404,55 @@ func buttons() -> Dictionary:
 	var first = ["FIRE", "fire"] if stars > 0 and ride.type != "bmx" else ["BOOST", "run"]
 	var two: bool = ride.two_wheels()
 	return {"a": first, "b": ["HOP" if two else "DRIFT", "jump"], "c": ["EXIT", "use"]}
+
+# ---------------------------------------------------------------- saves
+func save_path(slot: String) -> String:
+	return "user://save_%s.cfg" % slot
+
+func save_game(slot: String) -> void:
+	var c = ConfigFile.new()
+	var p = player_pos()
+	if p.y > 3 or chuting: p = places.home + Vector3(0, 0.1, 13)
+	for k in ["money", "health", "ammo", "owned", "gun"]:
+		c.set_value("game", k, get(k))
+	c.set_value("game", "pos", p)
+	c.set_value("game", "when", Time.get_datetime_string_from_system(false, true).left(16))
+	c.save(save_path(slot))
+
+func load_game(slot: String) -> bool:
+	var c = ConfigFile.new()
+	if c.load(save_path(slot)) != OK: return false
+	if mission != "": end_mission(false)
+	if ride != null: leave_ride()
+	if board_out != null: remove_ride(board_out); board_out = null
+	if chute: chute.queue_free(); chute = null
+	chuting = false; tumble = 0; stars = 0; clear_police()
+	for k in ["money", "health", "ammo", "owned", "gun"]:
+		set(k, c.get_value("game", k, get(k)))
+	hero.position = c.get_value("game", "pos", hero.position)
+	hero.velocity = Vector3.ZERO
+	_hold_gun()
+	return true
+
+func save_label(slot: String) -> String:
+	var c = ConfigFile.new()
+	if c.load(save_path(slot)) != OK: return "empty"
+	return "$%d  %s" % [c.get_value("game", "money", 0), c.get_value("game", "when", "")]
+
+func saves_menu(from_main: bool) -> void:
+	var items = []
+	for slot in ["1", "2", "3", "auto"]:
+		var title_text = "AUTOSAVE" if slot == "auto" else "SLOT " + slot
+		if not from_main and slot != "auto":
+			items.append(["SAVE to %s" % title_text, func(): save_game(slot); saves_menu(from_main)])
+		if FileAccess.file_exists(save_path(slot)):
+			items.append(["LOAD %s: %s" % [title_text, save_label(slot)], func():
+				load_game(slot)
+				if from_main: start_intro()
+				else: resume(); say("Game loaded")])
+	if items.is_empty(): items.append(["No saves yet", func(): pass])
+	items.append(["BACK", main_menu if from_main else pause_menu])
+	hud.open_menu("PHONE - SAVES", items, from_main)
 
 # ---------------------------------------------------------------- actions
 func press(id: String) -> void:
@@ -707,7 +757,7 @@ func start_mission(id: String) -> void:
 func end_mission(win: bool, pay := 0) -> void:
 	if mission == "": return
 	if win:
-		money += pay; say("MISSION PASSED  +$%d" % pay, 4); sfx(900, 0.4)
+		money += pay; say("MISSION PASSED  +$%d" % pay, 4); sfx(900, 0.4); save_game("auto")
 	else: say("MISSION FAILED")
 	for p in people.duplicate():
 		if p.kind == "thug": remove_person(p)
