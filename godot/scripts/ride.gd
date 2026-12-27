@@ -44,6 +44,7 @@ var air_x := 0.0
 var air_y := 0.0
 var pitch := 0.0      # plane only
 var cool := 0.0
+var hop_time := 0.0  # ground physics is ignored right after a jump
 
 func setup(g, t: String, pos: Vector3, y: float) -> void:
 	game = g; type = t; spec = SPECS[t]; hp = spec.hp; yaw = y
@@ -78,7 +79,9 @@ func two_wheels() -> bool:
 func jump() -> void:
 	if (is_on_floor() or grind != null) and type in ["skate", "bmx", "moto"]:
 		grind = null
-		velocity.y = maxf(velocity.y, 0.0) + (6.0 if type == "moto" else 8.2)
+		velocity.y = maxf(velocity.y, 0.0) + (8.0 if type == "moto" else 8.6)
+		hop_time = 0.15
+		airtime = 0; spin = 0; flip = 0
 		floor_snap_length = 0.0
 		position.y += 0.08
 
@@ -102,7 +105,8 @@ func ride(dt: float) -> void:
 		_grind(dt)
 		return
 	var f = forward()
-	var floor_now = is_on_floor()
+	hop_time -= dt
+	var floor_now = is_on_floor() and hop_time <= 0
 	var before = velocity
 	if floor_now:
 		var n = get_floor_normal()
@@ -137,7 +141,7 @@ func ride(dt: float) -> void:
 		velocity.y -= G * dt
 		up = up.slerp(Vector3.UP, minf(1.0, 2.5 * dt)).normalized()
 		airtime += dt
-		var dy = air_x * (7.0 if is_board() else 3.6) * dt
+		var dy = air_x * (7.0 if is_board() else 3.6) * dt if absf(air_x) > 0.75 else 0.0
 		yaw += dy; spin += dy
 		if type != "skate":
 			var df = air_y * 4.2 * dt
@@ -166,7 +170,7 @@ func _land(before: Vector3) -> void:
 	if vh.length() > 4 and airtime > 0.35:
 		var a = absf(wrapf(atan2(vh.x, vh.y) - yaw, -PI, PI))
 		side = minf(a, PI - a)
-	var bad = flip_off > 0.9 or (airtime > 0.5 and side > 1.0) or absf(board_roll - roll_goal) > 1.0 or absf(board_yaw - yaw_goal) > 1.2
+	var bad = flip_off > 0.9 or (airtime > 0.8 and side > 1.0) or absf(board_roll - roll_goal) > 1.0 or absf(board_yaw - yaw_goal) > 1.2
 	if mine and airtime > 0.6:
 		if bad:
 			game.say("BAILED!")
@@ -302,6 +306,8 @@ func _pose(dt: float) -> void:
 		b = b * Basis(Vector3.RIGHT, -0.38)      # wheelie
 	if is_board():
 		b = b * Basis(Vector3.UP, board_yaw) * Basis(Vector3.BACK, board_roll)
+	if (is_board() or two_wheels()) and not is_on_floor() and grind == null:
+		b = b * Basis(Vector3.RIGHT, -clampf(velocity.y * 0.075, -0.15, 0.6))
 	model.global_transform = Transform3D(b, global_position)
 	var spin_by = velocity.dot(f) * dt / 0.4
 	for c in model.get_children():

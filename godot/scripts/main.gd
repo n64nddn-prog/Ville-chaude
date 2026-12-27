@@ -67,6 +67,8 @@ var t_total := 0.0
 var intro_t := 0.0
 var sound: AudioStreamPlayer
 var sound_on := true
+var respawn_timer := 180.0
+var getaway = null
 var traffic_amount := 14
 
 func road(i: int) -> float:
@@ -282,17 +284,10 @@ func spawn_traffic() -> void:
 
 func _population() -> void:
 	var h = places.home
-	add_ride("moto", h + Vector3(2.5, 0.1, 15), 0)
-	add_ride("sport", h + Vector3(-7, 0.1, 17), 0)
-	add_ride("bmx", h + Vector3(7, 0.1, 15), 0)
-	add_ride("bmx", places.park + Vector3(-6, 0.1, -4), 0)
-	add_ride("moto", places.park + Vector3(20, 0.1, -12), 0)
-	add_ride("plane", places.airfield + Vector3(0, 0.1, 0), PI / 2)
+	spawn_parked()
 	for i in traffic_amount: spawn_traffic()
 	for i in 20: add_person("civil", sidewalk())
-	for x in [-6, 6]:
-		var t = add_person("teller", places.bank + Vector3(x, 0, -0.2)); t.still = true
-	var g = add_person("guard", places.bank + Vector3(8, 0, 5)); g.still = true
+	spawn_staff()
 	for m in [["heist", places.bank + Vector3(0, 0, 12)], ["gang", places.gang], ["sky", places.airfield + Vector3(14, 0, -8)], ["stunt", places.park + Vector3(0, 0, 24)]]:
 		var ring = MeshInstance3D.new()
 		var cy = CylinderMesh.new(); cy.top_radius = 2.0; cy.bottom_radius = 2.0; cy.height = 1.4; cy.cap_top = false; cy.cap_bottom = false
@@ -304,6 +299,42 @@ func _population() -> void:
 		ring.position = m[1] + Vector3(0, 0.8, 0)
 		add_child(ring)
 		marker_nodes[m[0]] = ring
+
+# ---------------------------------------------------------------- respawning
+func parked_spots() -> Array:
+	var h = places.home
+	return [["moto", h + Vector3(2.5, 0.1, 15), 0.0], ["sport", h + Vector3(-7, 0.1, 17), 0.0], ["bmx", h + Vector3(7, 0.1, 15), 0.0],
+		["bmx", places.park + Vector3(-6, 0.1, -4), 0.0], ["moto", places.park + Vector3(20, 0.1, -12), 0.0],
+		["plane", places.airfield + Vector3(0, 0.1, 0), PI / 2]]
+
+func spawn_parked() -> void:
+	for s in parked_spots():
+		var free = true
+		for r in rides:
+			if r.position.distance_to(s[1]) < 4: free = false
+		if free: add_ride(s[0], s[1], s[2])
+
+func spawn_staff() -> void:
+	for x in [-6, 6]:
+		var t = add_person("teller", places.bank + Vector3(x, 0, -0.2)); t.still = true
+	var g = add_person("guard", places.bank + Vector3(8, 0, 5)); g.still = true
+
+func respawn_plane() -> void:
+	for r in rides.duplicate():
+		if r.type == "plane" and r != ride: remove_ride(r)
+	if ride == null or ride.type != "plane":
+		add_ride("plane", places.airfield + Vector3(0, 0.1, 0), PI / 2)
+
+# every 3 minutes: vehicles go back to their spots, people come back
+func respawn_world() -> void:
+	respawn_timer = 180.0
+	for r in rides.duplicate():
+		if r != ride and r != board_out and r != getaway and r.ai != "police": remove_ride(r)
+	spawn_parked()
+	if mission != "heist":
+		for q in people.duplicate():
+			if q.kind in ["civil", "teller", "guard"]: remove_person(q)
+		spawn_staff()
 
 # ---------------------------------------------------------------- menus
 func main_menu() -> void:
@@ -747,6 +778,7 @@ func start_mission(id: String) -> void:
 			if m: m.queue_free()
 			say("THE BIG SCORE\nFirst: buy gear at the gun shop", 4)
 		"sky":
+			respawn_plane()
 			say("SKY DROP\nSteal the plane on the runway", 4)
 		"gang":
 			say("TURF WAR", 3)
@@ -765,7 +797,7 @@ func end_mission(win: bool, pay := 0) -> void:
 		p.scared = false
 	for r in rings: r.queue_free()
 	rings.clear()
-	alarm = false; progress = -1; mission = ""; has_mask = false
+	alarm = false; progress = -1; mission = ""; has_mask = false; getaway = null
 	var m = hero_model.get_node_or_null("mask")
 	if m: m.queue_free()
 	timer = -6.0
@@ -818,7 +850,7 @@ func _heist(dt: float, p: Vector3) -> void:
 		objective = "Buy a ski mask and drill at the gun shop ($100)"
 		if has_mask:
 			stage = 1
-			add_ride("sedan", places.bank + Vector3(14, 0.1, 17), PI / 2)
+			getaway = add_ride("sedan", places.bank + Vector3(14, 0.1, 17), PI / 2)
 			say("Your getaway car is parked at the bank")
 	elif stage == 1:
 		objective = "Go into the bank with your gun out"
@@ -1063,6 +1095,8 @@ func update_player(dt: float) -> void:
 func step(dt: float) -> void:
 	t_total += dt
 	msg_time -= dt
+	respawn_timer -= dt
+	if respawn_timer <= 0: respawn_world()
 	update_player(dt)
 	for r in rides.duplicate():
 		if not is_instance_valid(r) or not r in rides: continue
