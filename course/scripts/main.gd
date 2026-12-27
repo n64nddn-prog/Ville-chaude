@@ -3,12 +3,12 @@ extends Node3D
 const Ride = preload("res://scripts/ride.gd")
 const Hud = preload("res://scripts/hud.gd")
 const SPECS = {
-	"muscle": {"name": "Muscle", "top": 45.0, "acc": 21.0, "grip": 5.5, "bike": false, "price": 0},
-	"sportbike": {"name": "Moto sport", "top": 49.0, "acc": 23.0, "grip": 10.0, "bike": true, "price": 0},
-	"dirtbike": {"name": "Moto cross", "top": 44.0, "acc": 24.0, "grip": 9.0, "bike": true, "price": 1500},
-	"drift": {"name": "Drift", "top": 47.0, "acc": 22.0, "grip": 6.0, "bike": false, "price": 2000},
-	"supercar": {"name": "Supercar", "top": 54.0, "acc": 24.0, "grip": 7.5, "bike": false, "price": 5000},
-	"rival": {"name": "Rival", "top": 47.0, "acc": 21.0, "grip": 7.0, "bike": false, "price": 0},
+	"muscle": {"name": "Muscle", "top": 33.8, "acc": 16.8, "grip": 5.5, "bike": false, "price": 0},
+	"sportbike": {"name": "Moto sport", "top": 36.8, "acc": 18.4, "grip": 10.0, "bike": true, "price": 0},
+	"dirtbike": {"name": "Moto cross", "top": 33.0, "acc": 19.2, "grip": 9.0, "bike": true, "price": 1500},
+	"drift": {"name": "Drift", "top": 35.2, "acc": 17.6, "grip": 6.0, "bike": false, "price": 2000},
+	"supercar": {"name": "Supercar", "top": 40.5, "acc": 19.2, "grip": 7.5, "bike": false, "price": 5000},
+	"rival": {"name": "Rival", "top": 35.2, "acc": 16.8, "grip": 7.0, "bike": false, "price": 0},
 }
 const GARAGE = ["muscle", "sportbike", "dirtbike", "drift", "supercar"]
 const LAPS = 3
@@ -117,10 +117,17 @@ func _world() -> void:
 			for dx in [-11, 11]:
 				for dz in [-11, 11]:
 					_put(["build_a", "build_b", "build_c"][rng.randi() % 3], c + Vector3(dx, 0, dz))
-			_body(Vector3(42, 50, 42), c + Vector3(0, 25, 0))
+			_body(Vector3(40.6, 50, 40.6), c + Vector3(0, 25, 0))
 	for s in [-1.0, 1.0]:
 		_body(Vector3(4, 20, HALF * 2 + 40), Vector3(s * (HALF + 14), 10, 0))
 		_body(Vector3(HALF * 2 + 40, 20, 4), Vector3(0, 10, s * (HALF + 14)))
+	# visible barriers along the outer walls
+	var bx = -HALF - 12.0
+	while bx <= HALF + 12.0:
+		for s in [-1.0, 1.0]:
+			_put("barrier", Vector3(s * (HALF + 12), 0, bx), 0.0)
+			_put("barrier", Vector3(bx, 0, s * (HALF + 12)), PI / 2)
+		bx += 4.0
 	# which road segments belong to the circuit
 	var used := {}
 	var nodes := {}
@@ -146,7 +153,7 @@ func _world() -> void:
 			var ry = 0.0 if d.x != 0 else PI / 2
 			for k in [-8, -4, 0, 4, 8]:
 				_put("barrier", at + Vector3(0 if d.x != 0 else k, 0, k if d.x != 0 else 0), ry)
-			_body(Vector3(0.8, 6, 22) , at + Vector3(0, 3, 0), ry)
+			_body(Vector3(0.7, 1.6, 20), at + Vector3(0, 0.8, 0), ry)
 	for i in track.size():
 		var a: Vector3 = track[i]
 		var prev: Vector3 = track[i - 1]
@@ -291,7 +298,7 @@ func replace_ride(r) -> void:
 	var prev: Vector3 = track[(r.cp - 1 + track.size()) % track.size()]
 	var next: Vector3 = track[r.cp]
 	var d = (next - prev).normalized()
-	var along = clampf((r.position - prev).dot(d), 8.0, maxf(8.0, prev.distance_to(next) - 20.0))
+	var along = clampf((r.position - prev).dot(d), 0.0, maxf(0.0, prev.distance_to(next) - 6.0))
 	r.position = prev + d * along + Vector3(0, 0.2, 0)
 	r.yaw = atan2(d.x, d.z); r.velocity = d * 8.0
 	r.down = 0; r.lean = 0; r.flip = 0; r.pitch = 0; r.up = Vector3.UP; r.stuck = 0
@@ -319,7 +326,7 @@ func drive_ai(r, dt: float) -> void:
 	if dist > 30: aim = r.position + d * 16 + Vector3(d.z, 0, -d.x) * (r.lane - (r.position - prev).dot(Vector3(d.z, 0, -d.x)))
 	r.steer = clampf(wrapf(atan2(aim.x - r.position.x, aim.z - r.position.z) - r.yaw, -PI, PI) * 2.2, -1, 1)
 	var v = r.velocity.length()
-	r.brake = 0.8 if dist < 14 + v * 0.55 and v > 23 else 0.0
+	r.brake = 0.8 if dist < 14 + v * 0.55 and v > 19 else 0.0
 	r.nitro_on = dist > 70 and r.nitro > 0.5 and progress(r) < progress(player)
 	r.stuck = r.stuck + dt if v < 3 else 0.0
 	if r.stuck > 2: replace_ride(r)

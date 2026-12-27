@@ -121,7 +121,7 @@ func ride(dt: float) -> void:
 	rotation.y = yaw
 	move_and_slide()
 	if is_on_floor() and not floor_now and hop_time <= 0:
-		if bike and absf(wrapf(flip, -PI, PI)) > 0.85:
+		if bike and absf(wrapf(flip, -PI, PI)) > 1.3:
 			crash()
 		elif airtime > 0.9:
 			nitro = minf(1.0, nitro + airtime * 0.25)
@@ -147,11 +147,11 @@ func walls(before: Vector3) -> void:
 			velocity += n * hit * 0.4
 		velocity *= 0.9
 		if not ai: game.thud(hit)
-		if bike and hit > (19.0 if ai else 17.0): crash()
+		if bike and hit > 32.0: crash()   # only a full-speed head-on
 		return
 
 func crash() -> void:
-	down = 1.6
+	down = 0.8
 	if not ai: game.say("CHUTE !", 1.5)
 
 func pose(_dt: float) -> void:
