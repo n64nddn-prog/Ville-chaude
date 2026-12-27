@@ -1,0 +1,4 @@
+node_modules/
+dist/
+ios/web/index.html
+__pycache__/

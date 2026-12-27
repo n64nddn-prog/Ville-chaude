@@ -1,0 +1,27 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Ville Chaude 3D</title><style>
+*{margin:0;padding:0;box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{background:#000;overflow:hidden;font-family:system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000}
+canvas{display:block}
+.p{position:fixed;pointer-events:none;font-weight:800}
+#hud{top:calc(8px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));text-align:right;font-size:15px}
+#stars{color:#ffd23f;font-size:22px}
+#map{position:fixed;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));border-radius:50%;background:#000a;border:2px solid #fff6}
+#mis{top:8px;left:25%;right:25%;text-align:center;font-size:13px}
+#msg{top:28%;left:0;right:0;text-align:center;font-size:26px;color:#ffd23f}
+#joy{position:fixed;left:calc(24px + env(safe-area-inset-left));bottom:20px;width:130px;height:130px;border-radius:50%;background:#fff2;border:2px solid #fff5}
+#knob{position:absolute;left:38px;top:38px;width:50px;height:50px;border-radius:50%;background:#fff9;pointer-events:none}
+button{position:fixed;width:64px;height:64px;border-radius:50%;border:2px solid #fff8;background:#0008;color:#fff;font-weight:800;font-size:11px}
+#cross{left:50%;top:50%;margin:-8px 0 0 -8px;width:16px;height:16px;border:2px solid #fffb;border-radius:50%}
+</style></head><body>
+<canvas id="map" width="120" height="120"></canvas>
+<div id="hud" class="p"><div id="money"></div><div id="hp"></div><div id="stars"></div><div id="wpn"></div><div id="spd"></div></div>
+<div id="mis" class="p"></div><div id="msg" class="p"></div><div id="cross" class="p"></div>
+<div id="joy"><div id="knob"></div></div>
+<button id="b_fire" style="right:calc(20px + env(safe-area-inset-right));bottom:80px;width:80px;height:80px">FIRE</button>
+<button id="b_use" style="right:112px;bottom:20px">CAR / USE</button>
+<button id="b_jump" style="right:112px;bottom:96px">JUMP<br>BRAKE</button>
+<button id="b_run" style="right:34px;bottom:172px">RUN<br>BOOST</button>
+<button id="b_gun" style="right:190px;bottom:20px">GUN</button>
+<script type="module">/*JS*/</script></body></html>

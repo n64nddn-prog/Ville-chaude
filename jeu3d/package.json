@@ -1,0 +1,3 @@
+{ "name": "ville-chaude-3d", "private": true, "type": "module",
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": { "esbuild": "0.25.0", "three": "0.180.0" } }

@@ -1,5 +1,8 @@
 name: Compiler APK et IPA
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches-ignore: [ville-chaude-3d]
+  workflow_dispatch:
 jobs:
   apk:
     runs-on: ubuntu-latest
